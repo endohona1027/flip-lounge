@@ -1,6 +1,7 @@
 {
   "name": "flip-lounge",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"

@@ -109,6 +109,19 @@
   .pulse{animation:pulse 1.1s ease-in-out infinite}
   @keyframes pulse{50%{transform:scale(1.05)}}
 
+  /* お題箱 */
+  .sheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+  .sheet-bg{position:absolute;inset:0;background:rgba(43,42,51,.45)}
+  .sheet-body{position:relative;width:100%;max-width:760px;max-height:88dvh;display:flex;flex-direction:column;
+    border-radius:22px 22px 0 0;border-bottom:0;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
+  .sheet-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .sheet-head b{font-size:19px}
+  .tlist{list-style:none;margin:8px 0 0;padding:0;overflow:auto;flex:1;min-height:120px}
+  .tlist li{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px dashed var(--line)}
+  .tlist .t{flex:1;font-weight:700;word-break:break-word}
+  .tlist .by{display:block;font-size:11px;color:var(--sub);font-weight:500}
+  .tlist .new{font-size:10px;font-weight:800;color:#fff;background:var(--main);border-radius:6px;padding:1px 5px;margin-left:4px}
+  .bankbtn{width:100%;margin-top:14px}
   #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;
     font-weight:700;font-size:14px;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw}
   #toast.show{opacity:1}
@@ -162,6 +175,7 @@
     <div class="head">
       <span class="code">部屋 <b id="roomCode"></b></span>
       <button id="inviteBtn" class="btn sm yellow">招待URL</button>
+      <button id="bankBtn" class="btn sm">📝 お題箱</button>
       <span class="spacer"></span>
       <span id="conn" class="conn"></span>
     </div>
@@ -185,6 +199,7 @@
           <button id="startBtn" class="btn main wide">スタート！</button>
         </div>
         <div id="lobbyGuest" class="note">ホストがゲームを始めるのを待っています…</div>
+        <button id="bankBtn2" class="btn bankbtn">📝 お題箱を見る・お題を追加する</button>
         <ul id="hist" class="hist"></ul>
       </div>
       <div class="card">
@@ -243,6 +258,25 @@
     <div class="players" id="players"></div>
     <p id="pcount" class="count"></p>
   </section>
+</div>
+<div id="sheet" class="sheet hidden">
+  <div class="sheet-bg" id="sheetBg"></div>
+  <div class="sheet-body card">
+    <div class="sheet-head">
+      <b>📝 お題箱</b><span id="bankCount" class="count"></span>
+      <span class="spacer"></span>
+      <button id="sheetClose" class="btn sm">閉じる</button>
+    </div>
+    <label for="addTopic">お題を追加（みんなの🎲に入るよ）</label>
+    <div class="row">
+      <input id="addTopic" type="text" maxlength="40" placeholder="例：焼き肉で最初に頼むものといえば？">
+      <button id="addTopicBtn" class="btn main sm">追加</button>
+    </div>
+    <div class="gap"></div>
+    <input id="searchTopic" type="text" placeholder="🔍 お題をさがす">
+    <p id="sheetHint" class="note" style="margin:8px 0 0"></p>
+    <ul id="topicList" class="tlist"></ul>
+  </div>
 </div>
 <div id="toast"></div>
 
@@ -311,6 +345,7 @@
     $("#roomCode").textContent = code;
     $("#inviteUrl").value = inviteUrl();
     connect();
+    loadBank();
   }
   function inviteUrl(){ return location.origin + "/?r=" + code; }
 
@@ -371,7 +406,78 @@
   $$("#modeSeg button").forEach(b => b.onclick = () => { lobbyMode = b.dataset.mode; paintMode(); });
   function paintMode(){ $$("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === lobbyMode)); }
   paintMode();
-  const pickTopic = () => TOPICS[Math.floor(Math.random() * TOPICS.length)];
+  // ---------- お題箱 ----------
+  let bank = null, bankCount = 0, myAdded = new Set();
+  const usedTopics = [];
+  function pickTopic(){
+    let pool = (bank && bank.length ? bank.map(t => t.text) : TOPICS);
+    const avoid = new Set([st && st.topic, ...usedTopics]);
+    const fresh = pool.filter(t => !avoid.has(t));
+    if (fresh.length) pool = fresh;
+    const t = pool[Math.floor(Math.random() * pool.length)];
+    usedTopics.push(t); if (usedTopics.length > 15) usedTopics.shift();
+    return t;
+  }
+  async function loadBank(){
+    try {
+      const r = await fetch("/api/topics", { cache: "no-store" });
+      const d = await r.json();
+      bank = d.topics; bankCount = d.count;
+    } catch { /* 通信できない時は内蔵のお題で遊べる */ }
+    paintBank();
+  }
+  function openSheet(){ show($("#sheet")); paintBank(); loadBank(); }
+  function closeSheet(){ show($("#sheet"), false); }
+  $("#bankBtn").onclick = openSheet; $("#bankBtn2").onclick = openSheet;
+  $("#sheetClose").onclick = closeSheet; $("#sheetBg").onclick = closeSheet;
+  $("#searchTopic").addEventListener("input", paintBank);
+  $("#addTopic").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("#addTopicBtn").click(); });
+  $("#addTopicBtn").onclick = async () => {
+    const text = $("#addTopic").value.trim();
+    if (!text) return toast("お題を入力してね");
+    const b = $("#addTopicBtn"); b.disabled = true;
+    try {
+      const r = await fetch("/api/topics", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text, pid: myPid, name: myName }) });
+      const d = await r.json();
+      if (!r.ok) { toast(d.error || "追加できませんでした"); return; }
+      $("#addTopic").value = ""; myAdded.add(d.topic.id);
+      if (bank) bank.push(d.topic); bankCount = d.count;
+      $("#searchTopic").value = "";
+      paintBank(); toast("お題箱に追加したよ！");
+    } catch { toast("通信できませんでした"); }
+    finally { b.disabled = false; }
+  };
+  function chooseTopic(text){
+    if (!st) return;
+    if (st.phase === "lobby") { $("#topicIn").value = text; toast("お題をセットしたよ"); }
+    else if (st.phase === "answering") send({ type: "topic", topic: text });
+    else send({ type: "next", topic: text, reset: true });
+    closeSheet();
+  }
+  function paintBank(){
+    $("#bankCount").textContent = bank ? `${bankCount}個` : "読み込み中…";
+    const isHost = st && st.hostPid === myPid;
+    $("#sheetHint").textContent = isHost ? "「出題」を押すとそのお題で遊べるよ" : "追加したお題は、どの部屋の🎲にも出てくるよ";
+    const ul = $("#topicList"); ul.replaceChildren();
+    if (!bank) return;
+    const q = $("#searchTopic").value.trim().toLowerCase();
+    const list = bank.filter(t => !q || t.text.toLowerCase().includes(q)).slice().reverse().slice(0, 300);
+    const day = Date.now() - 86400000;
+    for (const t of list) {
+      const li = document.createElement("li");
+      const span = document.createElement("span"); span.className = "t"; span.textContent = t.text;
+      if (t.at > day && t.by !== "はじめから") { const n = document.createElement("span"); n.className = "new"; n.textContent = "NEW"; span.append(n); }
+      const by = document.createElement("span"); by.className = "by"; by.textContent = t.by === "はじめから" ? "最初から入っているお題" : (myAdded.has(t.id) ? "あなた" : t.by) + "が追加";
+      span.append(by); li.append(span);
+      if (isHost) {
+        const b = document.createElement("button"); b.className = "btn sm blue"; b.textContent = "出題";
+        b.onclick = () => chooseTopic(t.text); li.append(b);
+      }
+      ul.append(li);
+    }
+    if (!list.length) { const li = document.createElement("li"); li.textContent = q ? "見つからなかった…追加してみよう！" : "まだお題がありません"; ul.append(li); }
+  }
   $("#diceBtn").onclick = () => { $("#topicIn").value = pickTopic(); };
   $("#startBtn").onclick = () => {
     let t = $("#topicIn").value.trim();
@@ -448,6 +554,7 @@
   let flippedRound = -1;
   function render(){
     if (!st) return;
+    if (!$("#sheet").classList.contains("hidden")) paintBank();
     const me = st.players.find(p => p.pid === myPid);
     const isHost = st.hostPid === myPid;
     const online = st.players.filter(p => p.online);

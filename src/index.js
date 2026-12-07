@@ -13,6 +13,21 @@ const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // お題箱 API（全部屋共通のお題リスト）
+    if (url.pathname === "/api/topics" || url.pathname.startsWith("/api/topics/")) {
+      const headers = new Headers(request.headers);
+      headers.delete("x-admin-ok");
+      const key = request.headers.get("x-admin-key");
+      if (key !== null) {
+        if (!env.ADMIN_KEY) return json({ error: "管理パスワード（ADMIN_KEY）がまだ設定されていません" }, 503);
+        if (!safeEqual(key, env.ADMIN_KEY)) return json({ error: "管理パスワードが違います" }, 403);
+        headers.set("x-admin-ok", "1");
+      }
+      const bank = env.TOPICS.get(env.TOPICS.idFromName("global"));
+      return bank.fetch(new Request(request, { headers }));
+    }
+
     const m = url.pathname.match(/^\/ws\/([^/]+)$/);
     if (m) {
       const code = m[1].toUpperCase();
@@ -30,6 +45,117 @@ export default {
 
 const clean = (s, max) =>
   String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
+
+const json = (obj, status = 200) =>
+  new Response(JSON.stringify(obj), {
+    status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+
+function safeEqual(a, b) {
+  a = String(a); b = String(b);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+// ---------- お題箱 ----------
+const MAX_TOPICS = 3000;          // お題箱に入る上限
+const TOPIC_LEN = 40;             // 1つのお題の文字数上限
+const ADDS_PER_DAY = 30;          // 1人が1日に追加できる数
+
+// 最初から入っているお題（管理ページから消せる）
+const DEFAULT_TOPICS = [
+  "赤い食べ物といえば？", "夏といえば？", "コンビニで買うものといえば？", "動物園の人気者といえば？",
+  "学校にあるものといえば？", "丸いものといえば？", "朝ごはんといえば？", "おにぎりの具といえば？",
+  "冬といえば？", "鍋の具といえば？", "ラーメンの味といえば？", "黄色いものといえば？",
+  "遊園地の乗り物といえば？", "お寿司のネタといえば？", "雨の日に使うものといえば？", "空を飛ぶものといえば？",
+  "甘いものといえば？", "お弁当のおかずといえば？", "海の生き物といえば？", "果物といえば？",
+  "文房具といえば？", "野菜といえば？", "スポーツといえば？", "お祭りの屋台といえば？",
+  "緑色のものといえば？", "春といえば？", "秋といえば？", "白いものといえば？",
+  "パンの種類といえば？", "アイスの味といえば？", "ピザの具といえば？", "カレーの具といえば？",
+  "家にある家電といえば？", "乗り物といえば？", "楽器といえば？", "虫といえば？",
+  "鳥といえば？", "花といえば？", "お菓子といえば？", "飲み物といえば？",
+  "教科といえば？", "体のパーツといえば？", "キッチンにあるものといえば？", "お風呂にあるものといえば？",
+  "公園にあるものといえば？", "冷蔵庫に入っているものといえば？", "旅行に持っていくものといえば？", "長いものといえば？",
+  "四角いものといえば？", "うるさいものといえば？", "冷たいものといえば？", "熱いものといえば？",
+  "ふわふわしたものといえば？", "とがったものといえば？", "すっぱいものといえば？", "からいものといえば？",
+  "日本の都道府県といえば？", "世界の国といえば？", "星座や宇宙のものといえば？", "クリスマスといえば？",
+];
+
+export class TopicBank {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.list = [];
+    this.nextId = 1;
+    this.rate = new Map(); // pid -> { day, n }
+    ctx.blockConcurrencyWhile(async () => {
+      const list = await ctx.storage.get("list");
+      this.nextId = (await ctx.storage.get("nextId")) ?? 1;
+      if (Array.isArray(list)) this.list = list;
+      else {
+        const now = Date.now();
+        this.list = DEFAULT_TOPICS.map((text) => ({ id: this.nextId++, text, by: "はじめから", pid: "", at: now }));
+        await this.persist();
+      }
+    });
+  }
+
+  async persist() {
+    await this.ctx.storage.put({ list: this.list, nextId: this.nextId });
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const admin = request.headers.get("x-admin-ok") === "1";
+    const idPart = url.pathname.split("/")[3]; // /api/topics/:id
+
+    if (request.method === "GET") {
+      const recent = Number(url.searchParams.get("recent") || 0);
+      const src = recent > 0 ? this.list.slice(-Math.min(recent, 50)).reverse() : this.list;
+      const topics = src.map((t) => (admin ? t : { id: t.id, text: t.text, by: t.by, at: t.at }));
+      return json({ count: this.list.length, topics, admin });
+    }
+
+    if (request.method === "POST" && !idPart) {
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const text = clean(body.text, TOPIC_LEN);
+      const pid = String(body.pid || "");
+      const by = clean(body.name, 12) || "ななし";
+      if (!text) return json({ error: "お題を入力してね" }, 400);
+      if (!admin && !PID_RE.test(pid)) return json({ error: "接続情報が正しくありません" }, 400);
+      const norm = (s) => s.replace(/[\s　？?！!。、]/g, "").toLowerCase();
+      if (this.list.some((t) => norm(t.text) === norm(text))) return json({ error: "そのお題はもうあるよ" }, 409);
+      if (this.list.length >= MAX_TOPICS) return json({ error: "お題箱がいっぱいです" }, 409);
+      if (!admin) {
+        const day = new Date().toISOString().slice(0, 10);
+        const r = this.rate.get(pid);
+        const n = r && r.day === day ? r.n : 0;
+        if (n >= ADDS_PER_DAY) return json({ error: `1日に追加できるのは${ADDS_PER_DAY}個までだよ` }, 429);
+        this.rate.set(pid, { day, n: n + 1 });
+      }
+      const topic = { id: this.nextId++, text, by: admin ? "管理人" : by, pid: admin ? "" : pid, at: Date.now() };
+      this.list.push(topic);
+      await this.persist();
+      return json({ ok: true, count: this.list.length, topic: { id: topic.id, text, by: topic.by, at: topic.at } });
+    }
+
+    if (request.method === "DELETE") {
+      if (!admin) return json({ error: "消せるのは管理人だけです" }, 403);
+      const before = this.list.length;
+      const byPid = url.searchParams.get("pid");
+      if (idPart) this.list = this.list.filter((t) => t.id !== Number(idPart));
+      else if (byPid) this.list = this.list.filter((t) => t.pid !== byPid);
+      else return json({ error: "消すものを指定してね" }, 400);
+      await this.persist();
+      return json({ ok: true, removed: before - this.list.length, count: this.list.length });
+    }
+
+    return json({ error: "not found" }, 404);
+  }
+}
 
 export class Room {
   constructor(ctx, env) {

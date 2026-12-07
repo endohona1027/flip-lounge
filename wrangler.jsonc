@@ -3,14 +3,20 @@
   "name": "flip-lounge",
   "main": "src/index.js",
   "compatibility_date": "2025-10-01",
-"workers_dev": true,
+  "workers_dev": true,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "TOPICS", "class_name": "TopicBank" }
+    ]
   },
   // 無料プランでは SQLite 版の Durable Objects だけが使える
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["TopicBank"] }
+  ]
 }

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>お題箱の管理 | フリップラウンジ</title>
+<style>
+  :root{--bg:#FFF4E6;--ink:#2B2A33;--sub:#7A7486;--line:#EADFCF;--main:#FF6B4A;--blue:#3A6FE0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans",system-ui,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:18px}
+  h1{font-size:24px;margin:10px 0 14px}
+  .card{background:#fff;border:2px solid var(--ink);border-radius:16px;padding:16px;margin-bottom:14px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  input{font:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;flex:1;min-width:160px}
+  button{font:inherit;font-weight:700;border:2px solid var(--ink);border-radius:10px;padding:8px 12px;background:#fff;cursor:pointer}
+  button.main{background:var(--main);color:#fff}
+  button.del{border-color:#d33;color:#d33;padding:5px 10px;font-size:13px}
+  button.del2{border-color:var(--line);color:var(--sub);padding:5px 8px;font-size:12px}
+  .hidden{display:none!important}
+  .sub{color:var(--sub);font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td{padding:8px 4px;border-bottom:1px dashed var(--line);vertical-align:middle}
+  td.t{font-weight:700;word-break:break-word}
+  td.a{white-space:nowrap;text-align:right}
+  #msg{font-weight:700;margin:8px 0 0;min-height:1.2em}
+  #msg.err{color:#d33}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📝 お題箱の管理</h1>
+
+  <div class="card" id="login">
+    <p class="sub" style="margin-top:0">Cloudflareで設定した管理パスワード（ADMIN_KEY）を入れてね。この端末に保存されます。</p>
+    <div class="row">
+      <input id="key" type="password" placeholder="管理パスワード" autocomplete="current-password">
+      <button id="loginBtn" class="main">ひらく</button>
+    </div>
+    <p id="loginMsg" class="sub"></p>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="card">
+      <div class="row">
+        <input id="add" maxlength="40" placeholder="管理人としてお題を追加">
+        <button id="addBtn" class="main">追加</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="q" placeholder="🔍 さがす（お題・追加した人）">
+        <button id="reload">更新</button>
+        <button id="logout">ログアウト</button>
+      </div>
+      <p id="msg"></p>
+      <p class="sub" id="count"></p>
+    </div>
+    <div class="card">
+      <table><tbody id="rows"></tbody></table>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  let key = "", list = [];
+  try { key = localStorage.getItem("fl_admin") || ""; } catch {}
+
+  async function api(method, path, body){
+    const r = await fetch(path, { method, cache: "no-store",
+      headers: { "x-admin-key": key, ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "エラー " + r.status);
+    return d;
+  }
+  function msg(t, err){ const m = $("#msg"); m.textContent = t; m.className = err ? "err" : ""; }
+
+  async function load(){
+    const d = await api("GET", "/api/topics");
+    list = d.topics; paint();
+  }
+  async function login(){
+    key = $("#key").value.trim() || key;
+    if (!key) return;
+    try {
+      await load();
+      try { localStorage.setItem("fl_admin", key); } catch {}
+      $("#login").classList.add("hidden"); $("#panel").classList.remove("hidden");
+    } catch (e) { $("#loginMsg").textContent = e.message; }
+  }
+  function fmt(t){ const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
+
+  function paint(){
+    const q = $("#q").value.trim().toLowerCase();
+    const per = {}; list.forEach(t => { if (t.pid) per[t.pid] = (per[t.pid] || 0) + 1; });
+    const rows = list.filter(t => !q || t.text.toLowerCase().includes(q) || t.by.toLowerCase().includes(q)).slice().reverse();
+    $("#count").textContent = `全部で ${list.length} 個（表示 ${rows.length} 個）`;
+    const tb = $("#rows"); tb.replaceChildren();
+    for (const t of rows) {
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td"); td1.className = "t"; td1.textContent = t.text;
+      const td2 = document.createElement("td"); td2.className = "sub"; td2.textContent = `${t.by}・${fmt(t.at)}`;
+      const td3 = document.createElement("td"); td3.className = "a";
+      const del = document.createElement("button"); del.className = "del"; del.textContent = "削除";
+      del.onclick = async () => {
+        try { await api("DELETE", "/api/topics/" + t.id); list = list.filter(x => x.id !== t.id); paint(); msg(`「${t.text}」を消したよ`); }
+        catch (e) { msg(e.message, true); }
+      };
+      td3.append(del);
+      if (t.pid && per[t.pid] > 1) {
+        const all = document.createElement("button"); all.className = "del2"; all.textContent = `この人の${per[t.pid]}個を全部`;
+        all.onclick = async () => {
+          if (!confirm(`${t.by} が追加した ${per[t.pid]} 個のお題を全部消す？`)) return;
+          try { const d = await api("DELETE", "/api/topics?pid=" + encodeURIComponent(t.pid)); list = list.filter(x => x.pid !== t.pid); paint(); msg(`${d.removed}個消したよ`); }
+          catch (e) { msg(e.message, true); }
+        };
+        td3.append(" ", all);
+      }
+      tr.append(td1, td2, td3); tb.append(tr);
+    }
+  }
+
+  $("#loginBtn").onclick = login;
+  $("#key").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+  $("#q").addEventListener("input", paint);
+  $("#reload").onclick = () => load().then(() => msg("更新したよ")).catch(e => msg(e.message, true));
+  $("#logout").onclick = () => { try { localStorage.removeItem("fl_admin"); } catch {} location.reload(); };
+  $("#addBtn").onclick = async () => {
+    const text = $("#add").value.trim(); if (!text) return;
+    try { await api("POST", "/api/topics", { text }); $("#add").value = ""; await load(); msg("追加したよ"); }
+    catch (e) { msg(e.message, true); }
+  };
+  if (key) { $("#key").value = key; login(); }
+})();
+</script>
+</body>
+</html>
