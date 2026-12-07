@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>フリップラウンジ</title>
+<meta name="theme-color" content="#FFF4E6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FFF4E6; --card:#fff; --ink:#2B2A33; --sub:#7A7486; --line:#EADFCF;
+    --main:#FF6B4A; --main-d:#E5502F; --blue:#3A6FE0; --green:#22A06B; --yellow:#FFC93C;
+    --r:18px; --shadow:0 4px 0 rgba(43,42,51,.12);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;
+    -webkit-tap-highlight-color:transparent}
+  body{min-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  .hidden{display:none!important}
+  h1{font-size:30px;margin:28px 0 4px;letter-spacing:.02em}
+  h1 .dot{color:var(--main)}
+  .lead{color:var(--sub);margin:0 0 22px;font-weight:500}
+  .card{background:var(--card);border:2px solid var(--ink);border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:14px}
+  label{display:block;font-weight:700;font-size:14px;margin:0 0 6px}
+  input[type=text]{width:100%;font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--line);
+    border-radius:12px;background:#FFFCF7;outline:none}
+  input[type=text]:focus{border-color:var(--blue)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:800;
+    font-size:16px;border:2px solid var(--ink);border-radius:14px;padding:12px 18px;background:#fff;color:var(--ink);
+    box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .05s;user-select:none}
+  .btn:active{transform:translateY(3px);box-shadow:0 0 0 var(--ink)}
+  .btn:disabled{opacity:.45;pointer-events:none}
+  .btn.main{background:var(--main);color:#fff}
+  .btn.blue{background:var(--blue);color:#fff}
+  .btn.green{background:var(--green);color:#fff}
+  .btn.yellow{background:var(--yellow)}
+  .btn.wide{width:100%}
+  .btn.sm{font-size:13px;padding:7px 11px;border-radius:10px;box-shadow:0 2px 0 var(--ink)}
+  .row{display:flex;gap:10px;align-items:center}
+  .row > input{flex:1}
+  .gap{height:12px}
+  .or{text-align:center;color:var(--sub);font-size:13px;margin:16px 0}
+
+  /* header */
+  .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .code{font-weight:800;font-size:15px;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:5px 12px}
+  .code b{letter-spacing:.12em}
+  .conn{font-size:12px;color:var(--sub)}
+  .conn.bad{color:var(--main-d);font-weight:700}
+  .spacer{flex:1}
+
+  /* players */
+  .players{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+  .chip{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;background:#fff;border:2px solid var(--line)}
+  .chip.me{border-color:var(--blue)}
+  .chip.off{opacity:.4}
+  .chip.done{background:#E3F6EC;border-color:var(--green)}
+  .count{font-size:13px;color:var(--sub);font-weight:700}
+
+  /* banner */
+  .banner{text-align:center;margin:4px 0 12px}
+  .round{display:inline-block;font-size:13px;font-weight:800;color:#fff;background:var(--ink);border-radius:999px;padding:3px 12px}
+  .topic{font-size:24px;font-weight:800;margin:8px 0 0;word-break:break-word}
+  .topic.empty{color:var(--sub);font-size:18px}
+
+  /* pad */
+  .board{background:#fff;border:3px solid var(--ink);border-radius:14px;overflow:hidden;position:relative;box-shadow:var(--shadow)}
+  #pad{display:block;width:100%;aspect-ratio:3/2;touch-action:none;cursor:crosshair;background:#fff}
+  .board.locked #pad{filter:grayscale(.2) opacity(.55);pointer-events:none}
+  .stamp{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .stamp span{background:var(--green);color:#fff;font-weight:800;font-size:22px;padding:10px 20px;border-radius:14px;
+    transform:rotate(-6deg);border:3px solid var(--ink)}
+  .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+  .sw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;outline:2px solid var(--line);cursor:pointer;padding:0}
+  .sw.on{outline:3px solid var(--ink)}
+  .tool{font:inherit;font-size:13px;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:10px;padding:7px 10px;cursor:pointer}
+  .tool.on{border-color:var(--ink);background:#FFF0C2}
+
+  /* reveal */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  @media(min-width:640px){.grid.big{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
+  .flip{perspective:900px}
+  .flip .inner{position:relative;aspect-ratio:3/2;transition:transform .6s cubic-bezier(.3,1.4,.5,1);transform-style:preserve-3d}
+  .flip.open .inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;backface-visibility:hidden;border:3px solid var(--ink);border-radius:12px;overflow:hidden;background:#fff}
+  .face.front{display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;background:var(--yellow)}
+  .face.back{transform:rotateY(180deg)}
+  .face img{width:100%;height:100%;object-fit:contain;display:block}
+  .face.back.blank{display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:13px}
+  .who{text-align:center;font-weight:800;font-size:14px;margin-top:6px;word-break:break-all}
+
+  .judge{white-space:pre-line;line-height:1.3;font-size:clamp(24px,7vw,40px);font-weight:800;text-align:center;margin:16px 0 6px}
+  .judge.miss{color:var(--blue)}
+  .judge.match{color:var(--main)}
+  .note{text-align:center;color:var(--sub);font-size:14px;margin:10px 0}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+  .seg{display:flex;gap:8px}
+  .seg button{flex:1;font:inherit;font-weight:800;font-size:14px;padding:12px 8px;border-radius:12px;
+    border:2px solid var(--line);background:#fff;cursor:pointer;line-height:1.35}
+  .seg button.on{border-color:var(--ink);background:#FFF0C2;box-shadow:0 3px 0 var(--ink)}
+  .seg small{display:block;font-weight:500;color:var(--sub);font-size:11px}
+  .hist{font-size:13px;color:var(--sub);margin-top:12px}
+  .hist li{margin:2px 0}
+  .pulse{animation:pulse 1.1s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.05)}}
+
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;
+    font-weight:700;font-size:14px;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw}
+  #toast.show{opacity:1}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div class="wrap">
+
+  <!-- トップ -->
+  <section id="top" class="hidden">
+    <h1>フリップラウンジ<span class="dot">.</span></h1>
+    <p class="lead">URLを送るだけで、みんなで手書きフリップ遊び。</p>
+    <div class="card">
+      <label for="nameTop">なまえ</label>
+      <input id="nameTop" type="text" maxlength="12" placeholder="例：たろう" autocomplete="nickname">
+      <div class="gap"></div>
+      <button id="createBtn" class="btn main wide">部屋をつくる</button>
+      <div class="or">または 部屋コードで参加</div>
+      <div class="row">
+        <input id="codeTop" type="text" maxlength="12" placeholder="ABC123" autocapitalize="characters">
+        <button id="joinCodeBtn" class="btn blue">参加</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 招待URLから来た人 -->
+  <section id="join" class="hidden">
+    <h1>フリップラウンジ<span class="dot">.</span></h1>
+    <p class="lead">部屋 <b id="joinCode"></b> に招待されています</p>
+    <div class="card">
+      <label for="nameJoin">なまえ</label>
+      <input id="nameJoin" type="text" maxlength="12" placeholder="例：はなこ" autocomplete="nickname">
+      <div class="gap"></div>
+      <button id="joinBtn" class="btn main wide">参加する</button>
+      <div class="gap"></div>
+      <button id="homeBtn" class="btn sm">トップへ</button>
+    </div>
+  </section>
+
+  <!-- エラー -->
+  <section id="fatal" class="hidden">
+    <h1>おっと<span class="dot">.</span></h1>
+    <div class="card"><p id="fatalText" style="margin:0 0 14px;font-weight:700"></p>
+      <button class="btn main" onclick="location.href='/'">トップへ</button></div>
+  </section>
+
+  <!-- 部屋 -->
+  <section id="room" class="hidden">
+    <div class="head">
+      <span class="code">部屋 <b id="roomCode"></b></span>
+      <button id="inviteBtn" class="btn sm yellow">招待URL</button>
+      <span class="spacer"></span>
+      <span id="conn" class="conn"></span>
+    </div>
+
+    <!-- ロビー -->
+    <div id="vLobby" class="hidden">
+      <div class="card">
+        <div id="lobbyHost">
+          <label>あそびかた</label>
+          <div class="seg" id="modeSeg">
+            <button data-mode="owarema">全員一致するまで<br>終われま10<small>みんなの答えが揃うまで続く</small></button>
+            <button data-mode="flip">手書きフリップ<small>お題に自由に答える</small></button>
+          </div>
+          <div class="gap"></div>
+          <label for="topicIn">お題</label>
+          <div class="row">
+            <input id="topicIn" type="text" maxlength="60" placeholder="例：赤い食べ物といえば？">
+            <button id="diceBtn" class="btn sm" title="お題をランダムに">🎲</button>
+          </div>
+          <div class="gap"></div>
+          <button id="startBtn" class="btn main wide">スタート！</button>
+        </div>
+        <div id="lobbyGuest" class="note">ホストがゲームを始めるのを待っています…</div>
+        <ul id="hist" class="hist"></ul>
+      </div>
+      <div class="card">
+        <label>招待URL（これを送るだけで参加できます）</label>
+        <div class="row">
+          <input id="inviteUrl" type="text" readonly>
+          <button id="copyBtn" class="btn sm">コピー</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 回答中 -->
+    <div id="vAnswer" class="hidden">
+      <div class="banner">
+        <span id="aRound" class="round"></span>
+        <div id="aTopic" class="topic"></div>
+      </div>
+      <div id="board" class="board">
+        <canvas id="pad" width="600" height="400"></canvas>
+        <div id="stamp" class="stamp hidden"><span>提出したよ ✓</span></div>
+      </div>
+      <div class="tools" id="tools">
+        <button class="sw on" data-c="#2B2A33" style="background:#2B2A33" aria-label="黒"></button>
+        <button class="sw" data-c="#E5502F" style="background:#E5502F" aria-label="赤"></button>
+        <button class="sw" data-c="#3A6FE0" style="background:#3A6FE0" aria-label="青"></button>
+        <button class="sw" data-c="#22A06B" style="background:#22A06B" aria-label="緑"></button>
+        <button class="sw" data-c="#F2A900" style="background:#F2A900" aria-label="黄"></button>
+        <button class="tool" id="sizeBtn">太さ：ふつう</button>
+        <button class="tool" id="eraserBtn">消しゴム</button>
+        <button class="tool" id="undoBtn">↩ もどす</button>
+        <button class="tool" id="clearBtn">全消し</button>
+      </div>
+      <div class="row">
+        <button id="submitBtn" class="btn main wide">提出する</button>
+        <button id="retractBtn" class="btn wide hidden">書き直す</button>
+      </div>
+      <p id="aProgress" class="note"></p>
+      <div id="answerHost" class="actions hidden">
+        <button id="revealBtn" class="btn blue">オープン！</button>
+        <button class="btn sm toLobby">ロビーへ</button>
+      </div>
+    </div>
+
+    <!-- オープン後 -->
+    <div id="vReveal" class="hidden">
+      <div class="banner">
+        <span id="rRound" class="round"></span>
+        <div id="rTopic" class="topic"></div>
+      </div>
+      <div id="judgeText" class="judge hidden"></div>
+      <div id="grid" class="grid"></div>
+      <p id="rNote" class="note"></p>
+      <div id="revealHost" class="actions"></div>
+    </div>
+
+    <div class="players" id="players"></div>
+    <p id="pcount" class="count"></p>
+  </section>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  const show = (el, on = true) => el.classList.toggle("hidden", !on);
+
+  const TOPICS = [
+    "赤い食べ物といえば？","夏といえば？","コンビニで買うものといえば？","動物園の人気者といえば？",
+    "学校にあるものといえば？","丸いものといえば？","朝ごはんといえば？","おにぎりの具といえば？",
+    "冬といえば？","鍋の具といえば？","ラーメンの味といえば？","黄色いものといえば？",
+    "遊園地の乗り物といえば？","お寿司のネタといえば？","雨の日に使うものといえば？","空を飛ぶものといえば？",
+    "甘いものといえば？","お弁当のおかずといえば？","海の生き物といえば？","果物といえば？",
+    "文房具といえば？","野菜といえば？","スポーツといえば？","お祭りの屋台といえば？",
+  ];
+
+  // ---------- 自分 ----------
+  const store = {
+    get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+    set(k,v){ try { localStorage.setItem(k,v); } catch {} },
+  };
+  let myPid = store.get("fl_pid");
+  if (!myPid) { myPid = rand(20, "abcdefghijkmnopqrstuvwxyz23456789"); store.set("fl_pid", myPid); }
+  let myName = store.get("fl_name") || "";
+  function rand(n, chars){ const a = crypto.getRandomValues(new Uint8Array(n)); return [...a].map(x => chars[x % chars.length]).join(""); }
+
+  function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2200); }
+
+  // ---------- 画面の振り分け ----------
+  const params = new URLSearchParams(location.search);
+  const urlCode = (params.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  $("#nameTop").value = myName; $("#nameJoin").value = myName;
+
+  if (urlCode) { $("#joinCode").textContent = urlCode; show($("#join")); }
+  else show($("#top"));
+
+  function takeName(input){
+    const n = input.value.trim().slice(0, 12);
+    if (!n) { toast("なまえを入れてね"); input.focus(); return null; }
+    myName = n; store.set("fl_name", n); return n;
+  }
+  $("#createBtn").onclick = () => {
+    if (!takeName($("#nameTop"))) return;
+    enterRoom(rand(6, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"));
+  };
+  $("#joinCodeBtn").onclick = () => {
+    if (!takeName($("#nameTop"))) return;
+    const c = $("#codeTop").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (c.length < 4) return toast("部屋コードを入れてね");
+    enterRoom(c);
+  };
+  $("#joinBtn").onclick = () => { if (takeName($("#nameJoin"))) enterRoom(urlCode); };
+  $("#homeBtn").onclick = () => { location.href = "/"; };
+  $("#nameJoin").addEventListener("keydown", e => { if (e.key === "Enter") $("#joinBtn").click(); });
+
+  // ---------- 接続 ----------
+  let code = "", ws = null, st = null, retry = 0, dead = false, pingT = null;
+  let answers = { roundId: -1, map: {} };
+
+  function enterRoom(c){
+    code = c;
+    history.replaceState(null, "", "/?r=" + code);
+    show($("#top"), false); show($("#join"), false); show($("#room"));
+    $("#roomCode").textContent = code;
+    $("#inviteUrl").value = inviteUrl();
+    connect();
+  }
+  function inviteUrl(){ return location.origin + "/?r=" + code; }
+
+  function connect(){
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const q = new URLSearchParams({ pid: myPid, name: myName });
+    setConn("接続中…", false);
+    ws = new WebSocket(`${proto}//${location.host}/ws/${code}?${q}`);
+    ws.onopen = () => {
+      retry = 0; setConn("", false);
+      clearInterval(pingT); pingT = setInterval(() => { if (ws.readyState === 1) ws.send("ping"); }, 25000);
+    };
+    ws.onmessage = (e) => {
+      if (e.data === "pong") return;
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === "state") { st = m; render(); }
+      else if (m.type === "answers") { answers = { roundId: m.roundId, map: m.answers }; render(); }
+      else if (m.type === "toast") toast(m.text);
+      else if (m.type === "error") fatal(m.text);
+    };
+    ws.onclose = (e) => {
+      clearInterval(pingT);
+      if (dead) return;
+      if (e.code === 4000) return fatal("別の画面でこの部屋が開かれました。");
+      if (e.code === 4001 || e.code === 4002) return; // errorメッセージで表示済み
+      setConn("再接続中…", true);
+      const wait = Math.min(8000, 500 * 2 ** retry++);
+      setTimeout(connect, wait);
+    };
+  }
+  function send(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); else toast("通信中…もう一度押してね"); }
+  function setConn(t, bad){ const el = $("#conn"); el.textContent = t; el.classList.toggle("bad", !!bad); }
+  function fatal(t){
+    dead = true; try { ws.close(); } catch {}
+    show($("#room"), false); show($("#top"), false); show($("#join"), false);
+    $("#fatalText").textContent = t; show($("#fatal"));
+  }
+  document.addEventListener("visibilitychange", () => {
+    // スマホでアプリを戻したとき、切れていたらすぐ繋ぎ直す
+    if (!document.hidden && code && !dead && ws && ws.readyState > 1) { retry = 0; connect(); }
+  });
+
+  // ---------- 招待 ----------
+  async function invite(){
+    const url = inviteUrl();
+    if (navigator.share) { try { await navigator.share({ title: "フリップラウンジ", text: "一緒に遊ぼう！", url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    copy(url);
+  }
+  async function copy(t){
+    try { await navigator.clipboard.writeText(t); toast("コピーしたよ！"); }
+    catch { $("#inviteUrl").select(); toast("長押しでコピーしてね"); }
+  }
+  $("#inviteBtn").onclick = invite;
+  $("#copyBtn").onclick = () => copy(inviteUrl());
+
+  // ---------- ロビー ----------
+  let lobbyMode = "owarema";
+  $$("#modeSeg button").forEach(b => b.onclick = () => { lobbyMode = b.dataset.mode; paintMode(); });
+  function paintMode(){ $$("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === lobbyMode)); }
+  paintMode();
+  const pickTopic = () => TOPICS[Math.floor(Math.random() * TOPICS.length)];
+  $("#diceBtn").onclick = () => { $("#topicIn").value = pickTopic(); };
+  $("#startBtn").onclick = () => {
+    let t = $("#topicIn").value.trim();
+    if (!t && lobbyMode === "owarema") { t = pickTopic(); $("#topicIn").value = t; }
+    send({ type: "start", mode: lobbyMode, topic: t });
+  };
+  document.addEventListener("click", e => { if (e.target.closest(".toLobby")) send({ type: "lobby" }); });
+
+  // ---------- 手書きパネル ----------
+  const pad = $("#pad"), ctx = pad.getContext("2d");
+  const W = pad.width, H = pad.height;
+  let strokes = [], cur = null, color = "#2B2A33", eraser = false, sizeIdx = 1, padRound = -1, locked = false;
+  const SIZES = [[3, "細い"], [7, "ふつう"], [14, "太い"]];
+
+  function clearPad(){ ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); }
+  function drawStroke(s){
+    ctx.strokeStyle = s.c; ctx.fillStyle = s.c; ctx.lineWidth = s.w; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const p = s.p;
+    if (p.length === 1) { ctx.beginPath(); ctx.arc(p[0][0], p[0][1], s.w / 2, 0, Math.PI * 2); ctx.fill(); return; }
+    ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < p.length - 1; i++) {
+      const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2;
+      ctx.quadraticCurveTo(p[i][0], p[i][1], mx, my);
+    }
+    const l = p[p.length - 1]; ctx.lineTo(l[0], l[1]); ctx.stroke();
+  }
+  function redraw(){ clearPad(); strokes.forEach(drawStroke); }
+  function pt(e){ const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+  pad.addEventListener("pointerdown", e => {
+    if (locked) return;
+    e.preventDefault(); pad.setPointerCapture(e.pointerId);
+    const w = SIZES[sizeIdx][0] * (eraser ? 3 : 1);
+    cur = { c: eraser ? "#fff" : color, w, p: [pt(e)] };
+    strokes.push(cur); drawStroke(cur);
+  });
+  pad.addEventListener("pointermove", e => {
+    if (!cur) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])) {
+      const a = cur.p[cur.p.length - 1], b = pt(ev);
+      cur.p.push(b);
+      ctx.strokeStyle = cur.c; ctx.lineWidth = cur.w; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+  });
+  const end = () => { if (cur) { cur = null; redraw(); } };
+  pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end); pad.addEventListener("pointerleave", end);
+
+  $$("#tools .sw").forEach(b => b.onclick = () => {
+    color = b.dataset.c; eraser = false;
+    $$("#tools .sw").forEach(x => x.classList.toggle("on", x === b)); $("#eraserBtn").classList.remove("on");
+  });
+  $("#sizeBtn").onclick = () => { sizeIdx = (sizeIdx + 1) % SIZES.length; $("#sizeBtn").textContent = "太さ：" + SIZES[sizeIdx][1]; };
+  $("#eraserBtn").onclick = () => { eraser = !eraser; $("#eraserBtn").classList.toggle("on", eraser); };
+  $("#undoBtn").onclick = () => { if (!locked) { strokes.pop(); redraw(); } };
+  $("#clearBtn").onclick = () => { if (!locked) { strokes = []; redraw(); } };
+  clearPad();
+
+  function exportImg(){
+    const o = document.createElement("canvas"); o.width = 480; o.height = 320;
+    const c = o.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, 480, 320); c.drawImage(pad, 0, 0, 480, 320);
+    let d = o.toDataURL("image/webp", 0.7);
+    if (!d.startsWith("data:image/webp")) d = o.toDataURL("image/jpeg", 0.75);
+    return d;
+  }
+  $("#submitBtn").onclick = () => {
+    if (!strokes.some(s => s.c !== "#fff")) return toast("何か書いてから提出してね");
+    send({ type: "submit", img: exportImg() });
+  };
+  $("#retractBtn").onclick = () => send({ type: "retract" });
+  $("#revealBtn").onclick = () => send({ type: "reveal" });
+
+  // ---------- 描画 ----------
+  let flippedRound = -1;
+  function render(){
+    if (!st) return;
+    const me = st.players.find(p => p.pid === myPid);
+    const isHost = st.hostPid === myPid;
+    const online = st.players.filter(p => p.online);
+    const owarema = st.mode === "owarema";
+
+    show($("#vLobby"), st.phase === "lobby");
+    show($("#vAnswer"), st.phase === "answering");
+    show($("#vReveal"), st.phase === "revealed" || st.phase === "cleared");
+
+    // 参加者
+    const box = $("#players"); box.replaceChildren();
+    for (const p of st.players) {
+      const c = document.createElement("span");
+      c.className = "chip" + (p.pid === myPid ? " me" : "") + (p.online ? "" : " off") +
+        (st.phase === "answering" && p.submitted ? " done" : "");
+      c.textContent = (p.pid === st.hostPid ? "👑 " : "") + p.name + (st.phase === "answering" && p.submitted ? " ✓" : "");
+      box.append(c);
+    }
+    $("#pcount").textContent = `参加中 ${online.length}人（最大${st.max}人）`;
+
+    const roundLabel = owarema ? `第${st.round}回戦` : "手書きフリップ";
+    const setTopic = (el) => { el.textContent = st.topic || "お題なし（自由に書いてね）"; el.classList.toggle("empty", !st.topic); };
+
+    if (st.phase === "lobby") {
+      show($("#lobbyHost"), isHost); show($("#lobbyGuest"), !isHost);
+      const h = $("#hist"); h.replaceChildren();
+      (st.history || []).slice(0, 5).forEach(x => {
+        const li = document.createElement("li"); li.textContent = `🏆「${x.topic}」は第${x.rounds}回戦で全員一致`; h.append(li);
+      });
+    }
+
+    if (st.phase === "answering") {
+      if (padRound !== st.roundId) { padRound = st.roundId; strokes = []; redraw(); }
+      $("#aRound").textContent = roundLabel; setTopic($("#aTopic"));
+      locked = !!(me && me.submitted);
+      $("#board").classList.toggle("locked", locked); show($("#stamp"), locked);
+      show($("#submitBtn"), !locked); show($("#retractBtn"), locked);
+      $$("#tools button").forEach(b => b.disabled = locked);
+      const done = online.filter(p => p.submitted).length;
+      const all = online.length > 0 && done === online.length;
+      $("#aProgress").textContent = all ? "全員そろった！" : `提出 ${done} / ${online.length}人`;
+      show($("#answerHost"), isHost);
+      $("#revealBtn").classList.toggle("pulse", all);
+      $("#revealBtn").textContent = all ? "オープン！" : "締め切ってオープン";
+    }
+
+    if (st.phase === "revealed" || st.phase === "cleared") {
+      $("#rRound").textContent = roundLabel; setTopic($("#rTopic"));
+      renderGrid();
+      const jt = $("#judgeText"), note = $("#rNote"), act = $("#revealHost");
+      act.replaceChildren(); note.textContent = "";
+      show(jt, owarema && !!st.judge);
+      if (st.phase === "cleared") { jt.className = "judge match"; jt.textContent = `🎉 全員一致！\n第${st.round}回戦でクリア`; burst(); }
+      else if (st.judge === "miss") { jt.className = "judge miss"; jt.textContent = "バラバラ…もう一回！"; }
+
+      const btn = (label, cls, fn) => { const b = document.createElement("button"); b.className = "btn " + cls; b.textContent = label; b.onclick = fn; act.append(b); return b; };
+      if (!isHost) {
+        note.textContent = owarema && st.phase === "revealed" && !st.judge ? "ホストが判定中…" :
+          st.phase === "cleared" ? "おめでとう！ ホストが次を準備中…" : "ホストが次へ進めるのを待っています…";
+      } else if (owarema && st.phase === "revealed" && !st.judge) {
+        note.textContent = "みんなの答え、揃ってる？";
+        btn("全員一致！", "main", () => send({ type: "judge", match: true }));
+        btn("バラバラ…", "blue", () => send({ type: "judge", match: false }));
+      } else if (owarema && st.judge === "miss") {
+        btn(`第${st.round + 1}回戦へ（同じお題）`, "main", () => send({ type: "next" }));
+        btn("お題を変える", "", () => send({ type: "next", topic: pickTopic(), reset: true }));
+        btn("ロビーへ", "sm toLobby", () => {});
+      } else if (st.phase === "cleared") {
+        btn("次のお題で遊ぶ 🎲", "main", () => send({ type: "next", topic: pickTopic() }));
+        btn("ロビーへ", "sm toLobby", () => {});
+      } else {
+        btn("次のお題へ", "main", () => send({ type: "lobby" }));
+        btn("同じお題でもう一回", "", () => send({ type: "next" }));
+      }
+    }
+  }
+
+  function renderGrid(){
+    const g = $("#grid"); g.replaceChildren();
+    const has = answers.roundId === st.roundId;
+    const list = st.players.filter(p => (has && answers.map[p.pid]) || p.online);
+    g.classList.toggle("big", list.length <= 4);
+    const animate = flippedRound !== st.roundId && has;
+    list.forEach((p, i) => {
+      const cell = document.createElement("div");
+      const f = document.createElement("div"); f.className = "flip"; f.setAttribute("data-pid", p.pid);
+      const inner = document.createElement("div"); inner.className = "inner";
+      const front = document.createElement("div"); front.className = "face front"; front.textContent = "?";
+      const back = document.createElement("div"); back.className = "face back";
+      const src = has ? answers.map[p.pid] : null;
+      if (src) { const im = document.createElement("img"); im.alt = p.name + "の答え"; im.src = src; back.append(im); }
+      else { back.classList.add("blank"); back.textContent = "未提出"; }
+      inner.append(front, back); f.append(inner);
+      const who = document.createElement("div"); who.className = "who"; who.textContent = p.name;
+      cell.append(f, who); g.append(cell);
+      if (!has) return;
+      if (animate) setTimeout(() => f.classList.add("open"), 150 + i * Math.min(180, 2500 / list.length));
+      else f.classList.add("open");
+    });
+    if (animate) flippedRound = st.roundId;
+  }
+
+  // ---------- 紙吹雪 ----------
+  let burstRound = -1;
+  function burst(){
+    if (burstRound === st.roundId) return; burstRound = st.roundId;
+    const cv = $("#confetti"), c = cv.getContext("2d");
+    cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ["#FF6B4A", "#3A6FE0", "#22A06B", "#FFC93C", "#B36BFF"];
+    const ps = Array.from({ length: 160 }, () => ({
+      x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .5,
+      vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3,
+      s: 6 + Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)],
+    }));
+    const t0 = performance.now();
+    (function tick(t){
+      c.clearRect(0, 0, cv.width, cv.height);
+      for (const p of ps) {
+        p.x += p.vx; p.y += p.vy; p.vy += .05; p.r += p.vr;
+        c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); c.restore();
+      }
+      if (t - t0 < 3500) requestAnimationFrame(tick); else c.clearRect(0, 0, cv.width, cv.height);
+    })(t0);
+  }
+})();
+</script>
+</body>
+</html>
